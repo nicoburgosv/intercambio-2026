@@ -124,7 +124,6 @@ footer{margin-top:30px;text-align:center;color:#6f8a80;font-size:13px}
 const P = ["Nati","Seba","Vale","Nico","Marlen","Ricardo","Diego","Dani"];
 const COUPLES = [["Nati","Seba"],["Marlen","Ricardo"]];
 const COLORS = {Nati:"#ff8fa3",Seba:"#7fd1ff",Vale:"#c9a7ff",Nico:"#7fe0b6",Marlen:"#ffc94d",Ricardo:"#ffa96b",Diego:"#9fe870",Dani:"#ff9de6"};
-const ADMIN_UID = "__ADMIN_UID__"; // solo muestra el panel; las reglas de la base de datos son las que mandan
 const EVENT = new Date(2026,11,24,0,0,0);
 const firebaseConfig = {
   apiKey: "AIzaSyDEuCWS_ASoYwSL2Ud19Lu3WMLg289xmYo",
@@ -195,10 +194,11 @@ try{
 }catch(e){ console.warn(e); stage.innerHTML = `<div class="card"><h2>No se pudo conectar</h2><p class="muted">Revisa tu conexión y recarga la página.</p></div>`; }
 const TS = () => firebase.database.ServerValue.TIMESTAMP;
 
-const S = { user:null, me:undefined, nombres:{}, estado:undefined, correos:{}, para:undefined, view:"" };
+const S = { user:null, me:undefined, nombres:{}, estado:undefined, correos:{}, para:undefined, view:"", admin:false };
 let subs = [];
 const sub = (ref, ev, fn) => { ref.on(ev, fn, err => console.warn(ref.toString(), err)); subs.push(()=>ref.off(ev, fn)); };
-const isAdmin = () => !!S.user && S.user.uid === ADMIN_UID;
+// el panel aparece solo si la base de datos deja leer los correos, cosa que las reglas permiten solo al organizador
+const isAdmin = () => S.admin;
 const rnd = n => { const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
 
 function header(){
@@ -211,14 +211,15 @@ const inApp = /FBAN|FBAV|Instagram|Line\/|; wv\)|MicroMessenger/i.test(navigator
 
 if(auth) auth.onAuthStateChanged(u => {
   subs.forEach(f=>f()); subs=[]; themWired=false;
-  Object.assign(S,{user:u, me:undefined, nombres:{}, estado:undefined, correos:{}, para:undefined, view:""});
+  Object.assign(S,{user:u, me:undefined, nombres:{}, estado:undefined, correos:{}, para:undefined, view:"", admin:false});
   header();
   if(!u) return renderLogin();
   stage.innerHTML = `<div class="card"><p class="muted">Cargando…</p></div>`;
   sub(B.child("usuarios/"+u.uid+"/nombre"), "value", s => { S.me = s.val() || null; header(); route(); });
   sub(B.child("nombres"), "value", s => { S.nombres = s.val() || {}; route(); });
   sub(B.child("estado"), "value", s => { S.estado = s.val(); route(); });
-  if(isAdmin()) sub(B.child("correos"), "value", s => { S.correos = s.val() || {}; route(); });
+  const cr = B.child("correos"), onC = s => { S.admin = true; S.correos = s.val() || {}; if(S.view !== "game") route(); };
+  cr.on("value", onC, () => { S.admin = false; }); subs.push(() => cr.off("value", onC));
 });
 
 function route(){

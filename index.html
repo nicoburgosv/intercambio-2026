@@ -328,7 +328,7 @@ async function draw(){
 // ---------- juego ----------
 function renderGame(){
   if(S.view === "game") return;
-  S.view = "game";
+  S.view = "game"; S.para = undefined; themWired = false;
   stage.innerHTML = `<div class="card reveal" id="rv"><p class="muted">Cargando…</p></div>
     <div class="grid2">
       <div class="card"><h3 id="tIdeas">Lo que quiere tu amigo secreto</h3><div id="ideasThem"><p class="empty">…</p></div></div>
@@ -354,7 +354,7 @@ function renderGame(){
   // mi asignación: solo yo la puedo leer
   sub(B.child("asig/"+S.me+"/para"), "value", s => {
     const para = s.val();
-    if(!para || para === S.para) return;
+    if(!para || para === S.para || !$("rv")) return;
     S.para = para; showReveal(); wireThem();
   });
 

@@ -90,13 +90,14 @@ input::placeholder{color:#6f8a80}
 .grid2 .card{margin:0}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#fff;color:#1a1a1a;font-weight:800;padding:12px 20px;border-radius:999px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:60;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
+.veiled .nm{display:none}body:not(.veiled) .anon{display:none}
 footer{margin-top:30px;text-align:center;color:#6f8a80;font-size:13px}
 @media(max-width:640px){.facts{grid-template-columns:1fr 1fr}.facts .fact:first-child{grid-column:1/-1}.names,.ring{gap:8px}.av{width:52px;height:52px;font-size:22px}.grid2{grid-template-columns:1fr}.name{min-height:70px;font-size:16px}}
 @media(max-width:380px){.names{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#snow{display:none}.strip{transition:none!important}}
 </style>
 </head>
-<body>
+<body class="veiled">
 <canvas id="snow" aria-hidden="true"></canvas>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <div class="wrap">
@@ -124,6 +125,7 @@ footer{margin-top:30px;text-align:center;color:#6f8a80;font-size:13px}
 const P = ["Nati","Seba","Vale","Nico","Marlen","Ricardo","Diego","Dani"];
 const COUPLES = [["Nati","Seba"],["Marlen","Ricardo"]];
 const COLORS = {Nati:"#ff8fa3",Seba:"#7fd1ff",Vale:"#c9a7ff",Nico:"#7fe0b6",Marlen:"#ffc94d",Ricardo:"#ffa96b",Diego:"#9fe870",Dani:"#ff9de6"};
+const ADMIN_UID = "__ADMIN_UID__"; // solo muestra el panel; las reglas de la base de datos son las que mandan
 const EVENT = new Date(2026,11,24,0,0,0);
 const firebaseConfig = {
   apiKey: "AIzaSyDEuCWS_ASoYwSL2Ud19Lu3WMLg289xmYo",
@@ -194,11 +196,10 @@ try{
 }catch(e){ console.warn(e); stage.innerHTML = `<div class="card"><h2>No se pudo conectar</h2><p class="muted">Revisa tu conexión y recarga la página.</p></div>`; }
 const TS = () => firebase.database.ServerValue.TIMESTAMP;
 
-const S = { user:null, me:undefined, nombres:{}, estado:undefined, correos:{}, para:undefined, view:"", admin:false };
+const S = { user:null, me:undefined, nombres:{}, estado:undefined, correos:{}, para:undefined, view:"" };
 let subs = [];
 const sub = (ref, ev, fn) => { ref.on(ev, fn, err => console.warn(ref.toString(), err)); subs.push(()=>ref.off(ev, fn)); };
-// el panel aparece solo si la base de datos deja leer los correos, cosa que las reglas permiten solo al organizador
-const isAdmin = () => S.admin;
+const isAdmin = () => !!S.user && S.user.uid === ADMIN_UID;
 const rnd = n => { const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
 
 function header(){
@@ -211,15 +212,14 @@ const inApp = /FBAN|FBAV|Instagram|Line\/|; wv\)|MicroMessenger/i.test(navigator
 
 if(auth) auth.onAuthStateChanged(u => {
   subs.forEach(f=>f()); subs=[]; themWired=false;
-  Object.assign(S,{user:u, me:undefined, nombres:{}, estado:undefined, correos:{}, para:undefined, view:"", admin:false});
+  Object.assign(S,{user:u, me:undefined, nombres:{}, estado:undefined, correos:{}, para:undefined, view:""});
   header();
   if(!u) return renderLogin();
   stage.innerHTML = `<div class="card"><p class="muted">Cargando…</p></div>`;
   sub(B.child("usuarios/"+u.uid+"/nombre"), "value", s => { S.me = s.val() || null; header(); route(); });
   sub(B.child("nombres"), "value", s => { S.nombres = s.val() || {}; route(); });
   sub(B.child("estado"), "value", s => { S.estado = s.val(); route(); });
-  const cr = B.child("correos"), onC = s => { S.admin = true; S.correos = s.val() || {}; if(S.view !== "game") route(); };
-  cr.on("value", onC, () => { S.admin = false; }); subs.push(() => cr.off("value", onC));
+  if(isAdmin()) sub(B.child("correos"), "value", s => { S.correos = s.val() || {}; route(); });
 });
 
 function route(){
@@ -375,10 +375,12 @@ function renderGame(){
 function showReveal(){
   const rv = $("rv");
   const hidden = () => {
+    document.body.classList.add("veiled");
     rv.innerHTML = `<h2>Tu amigo secreto</h2><div class="slot"><div class="hidden-name">• • • • •</div></div><div class="row center"><button class="btn gold" id="show">Mostrar</button></div>`;
     $("show").onclick = final;
   };
   const final = () => {
+    document.body.classList.remove("veiled");
     rv.innerHTML = `<p class="muted" style="margin:0">Te toca regalarle a</p><div class="target">${esc(S.para)}</div>
       <div class="row center"><button class="btn ghost sm" id="hide">Ocultar</button></div>`;
     $("hide").onclick = hidden;
@@ -404,17 +406,17 @@ function showReveal(){
 }
 
 function wireThem(){
-  $("tIdeas").textContent = `Lo que quiere ${S.para}`;
-  $("tAsk").textContent = `Pregúntale a ${S.para}`;
-  $("qGive").placeholder = `Ej: ${S.para}, ¿qué talla usas?`;
+  const nm = `<span class="nm">${esc(S.para)}</span><span class="anon">tu amigo secreto</span>`;
+  $("tIdeas").innerHTML = `Lo que quiere ${nm}`;
+  $("tAsk").innerHTML = `Pregúntale a ${nm}`;
   if(themWired) return; themWired = true;
   sub(B.child("deseos/"+S.para), "value", s => {
     const v = s.val() || {}, list = [v.i1,v.i2,v.i3].filter(x => x && String(x).trim());
     $("ideasThem").innerHTML = list.length
       ? `<ul class="ideas">${list.map(x=>`<li><span>${esc(x)}</span></li>`).join("")}</ul>${v.en?`<p class="status">Actualizado el ${esc(fmt(v.en))}</p>`:""}`
-      : `<p class="empty">${esc(S.para)} todavía no anota sus ideas. Aparecen aquí apenas las guarde.</p>`;
+      : `<p class="empty">Todavía no anota sus ideas. Aparecen aquí apenas las guarde.</p>`;
   });
-  chat(B.child("preguntas/"+S.para), $("chatGive"), "amigo", S.para, `Hazle la primera pregunta a ${S.para}.`);
+  chat(B.child("preguntas/"+S.para), $("chatGive"), "amigo", "Respuesta", "Hazle la primera pregunta.");
   sendForm($("fGive"), $("qGive"), B.child("preguntas/"+S.para), "amigo");
 }
 

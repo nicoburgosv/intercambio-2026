@@ -214,7 +214,7 @@ async function renderPerson(code){
   let disp = ls.get("as-disp"); if(!disp){ disp = newCode(12); ls.set("as-disp", disp); }
   let aviso = "";
   if(!a.abierto){ base.child("asig/"+code+"/abierto").set({ en: firebase.database.ServerValue.TIMESTAMP, disp }).catch(()=>{}); }
-  else if(a.abierto.disp !== disp){ aviso = `<p class="warn"><b>Ojo:</b> este link se abrió por primera vez desde otro dispositivo el ${esc(fmt(a.abierto.en))}. Si no fuiste tú (por ejemplo en otro celular o computador), avísale a Nico.</p>`; }
+  else if(a.abierto.disp !== disp){ aviso = `<p class="warn"><b>Ojo:</b> este link se abrió por primera vez desde otro dispositivo (${esc(fmt(a.abierto.en))}). Si no fuiste tú (por ejemplo en otro celular o computador), avísale a Nico.</p>`; }
 
   $("title").textContent = `Hola, ${me}`;
   $("lead").textContent = "Este link es solo tuyo. Toca la etiqueta para ver a quién le regalas, y que nadie esté mirando.";
